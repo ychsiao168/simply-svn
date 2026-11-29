@@ -26,7 +26,7 @@ It always resolves `{exitCode, stdout, stderr}`; spawn errors become `exitCode: 
 
 Two consequences worth remembering:
 - An empty array from `status()`/`blame()`/`getLog()` is ambiguous — it means "no entries" *or* "the command failed" *or* "the XML didn't parse". Only the output channel hints at which, and it logs the command and stderr but never stdout, so a parse failure on valid-looking output leaves no trace there (it goes to `console.error`).
-- `--non-interactive` is prepended to every invocation, so SVN can never prompt. Auth failures are detected by sniffing stderr for `E215004` / `Authentication failed`; the user is told to run `svn info` in a terminal to cache credentials. Anything else that would have prompted just fails.
+- `--non-interactive` is prepended to every invocation, so SVN can never prompt. Auth failures are detected by sniffing stderr for `E215004` / `Authentication failed`; the user is told to run `svn log -l 1` in a terminal to cache credentials (not `svn info`, which reads only the local working copy and never authenticates). Anything else that would have prompted just fails.
 
 ### Parsers: single-vs-array normalization is mandatory
 

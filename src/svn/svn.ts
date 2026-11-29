@@ -61,7 +61,7 @@ export class Svn {
 
                 if (stderr.includes('E215004') || stderr.includes('Authentication failed')) {
                     vscode.window.showWarningMessage(
-                        'SVN authentication failed. Please run "svn info" in the terminal to cache your credentials.',
+                        'SVN authentication failed. Please run "svn log -l 1" in the working copy from a terminal to cache your credentials.',
                         'Open Terminal'
                     ).then(choice => {
                         if (choice === 'Open Terminal') {
