@@ -39,21 +39,23 @@ export interface SvnInfo {
     lastChangedDate?: string;
 }
 
-const parser = new XMLParser({
+// parseTagValue off: text such as an all-digit username ("007") or commit
+// message must stay a string. htmlEntities on: decodes &#NNNN; references.
+const baseOptions = {
     ignoreAttributes: false,
     attributeNamePrefix: '@_',
-});
+    parseTagValue: false,
+    htmlEntities: true,
+};
+
+const parser = new XMLParser(baseOptions);
 
 /**
  * Property values are whitespace-significant -- svn:ignore and svn:externals
  * are newline-separated lists whose trailing newline is part of the stored
  * value -- so they must not go through the shared parser's value trimming.
  */
-const rawValueParser = new XMLParser({
-    ignoreAttributes: false,
-    attributeNamePrefix: '@_',
-    trimValues: false,
-});
+const rawValueParser = new XMLParser({ ...baseOptions, trimValues: false });
 
 /**
  * Parse svn status --xml output
