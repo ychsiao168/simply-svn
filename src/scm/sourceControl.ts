@@ -27,24 +27,24 @@ const statusColors: Record<string, vscode.ThemeColor> = {
 export class SvnScmDecorationProvider implements vscode.FileDecorationProvider, vscode.Disposable {
     private _onDidChangeFileDecorations = new vscode.EventEmitter<vscode.Uri[]>();
     readonly onDidChangeFileDecorations = this._onDidChangeFileDecorations.event;
-    private decorations = new Map<string, vscode.FileDecoration>();
+    private decorations = new Map<string, { uri: vscode.Uri; decoration: vscode.FileDecoration }>();
 
     provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
         if (uri.scheme !== 'file') {
             return undefined;
         }
-        return this.decorations.get(uri.fsPath.toLowerCase());
+        return this.decorations.get(uri.fsPath.toLowerCase())?.decoration;
     }
 
     update(entries: { uri: vscode.Uri; status: SvnFileStatus; props?: SvnPropStatus }[]): void {
-        const oldKeys = new Set(this.decorations.keys());
+        const old = new Map(this.decorations);
         this.decorations.clear();
 
         const changedUris: vscode.Uri[] = [];
 
         for (const { uri, status, props } of entries) {
             const key = uri.fsPath.toLowerCase();
-            oldKeys.delete(key);
+            old.delete(key);
             // A conflicted property outranks the item status, matching how such an
             // entry is grouped under Conflicts. Otherwise a property-only change --
             // status 'normal', which carries no badge of its own -- borrows the
@@ -56,14 +56,21 @@ export class SvnScmDecorationProvider implements vscode.FileDecorationProvider, 
                 badgeStatus = 'modified';
             }
             this.decorations.set(key, {
-                badge: statusBadges[badgeStatus],
-                color: statusColors[badgeStatus],
-                propagate: false,
+                uri,
+                decoration: {
+                    badge: statusBadges[badgeStatus],
+                    color: statusColors[badgeStatus],
+                    propagate: false,
+                },
             });
             changedUris.push(uri);
         }
 
-        // Fire for removed entries too (use undefined to refresh all)
+        // Entries that dropped out of status (e.g. just committed) must be fired
+        // too, or the explorer keeps their stale color and badge.
+        for (const { uri } of old.values()) {
+            changedUris.push(uri);
+        }
         this._onDidChangeFileDecorations.fire(changedUris);
     }
 
