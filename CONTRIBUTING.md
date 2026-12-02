@@ -2,6 +2,13 @@
 
 Thank you for your interest in contributing! Here's how you can help.
 
+## Prerequisites
+
+- **Node.js 20+** with npm. On Linux, macOS and WSL, install it through
+  [nvm](https://github.com/nvm-sh/nvm) (`nvm install --lts`); distro packages are often too old.
+  On Windows, use the [official installer](https://nodejs.org/) or nvm-windows.
+- **SVN CLI** on your PATH, needed to try the extension (see README "Requirements").
+
 ## Getting Started
 
 1. Fork the repository
@@ -17,6 +24,15 @@ npm run watch
 
 # In VS Code, press F5 to launch Extension Development Host
 ```
+
+There is no test suite. Before committing, run:
+
+```bash
+npm run compile   # typecheck only (tsc --noEmit); bundling is done by esbuild
+npm run lint
+```
+
+then try the change in the Extension Development Host (F5).
 
 ## Code Style
 
@@ -34,7 +50,7 @@ Use clear, descriptive commit messages:
 ## Pull Requests
 
 1. Update documentation if needed
-2. Ensure all tests pass
+2. Ensure `npm run compile` and `npm run lint` pass
 3. Keep changes focused and atomic
 4. Reference any related issues
 

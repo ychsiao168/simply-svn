@@ -70,21 +70,7 @@ This extension covers the most common SVN workflows. Only the standard trunk/bra
 
 ## Development
 
-```bash
-# Install dependencies
-npm install
-
-# Compile
-npm run compile
-
-# Watch mode
-npm run watch
-
-# Package
-npm run package
-```
-
-Press `F5` in VS Code to launch the Extension Development Host.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setting up the development environment.
 
 ## Contributing
 
