@@ -3,6 +3,7 @@ import * as path from 'path';
 import { SvnExtension } from '../svnExtension';
 import { SvnPropertyContentProvider } from '../scm/contentProvider';
 import { CHANGELIST_GROUP_PREFIX } from '../scm/sourceControl';
+import { SvnRepository } from '../svn/svnRepository';
 
 export function registerCommands(
     context: vscode.ExtensionContext,
@@ -65,33 +66,25 @@ export function registerCommands(
     // Add
     context.subscriptions.push(
         vscode.commands.registerCommand('simplySvn.add', async (...resources: vscode.SourceControlResourceState[]) => {
-            const repo = extension.getActiveRepository();
-            if (!repo) {
+            const target = await resolveTargets(extension, resources, 'add');
+            if (!target) {
                 return;
             }
+            const { repo, paths } = target;
 
-            const paths = resourcePaths(resources);
-
-            if (paths.length > 0) {
-                await repo.add(paths);
-                await extension.refreshAll();
-            }
+            await repo.add(paths);
+            await extension.refreshAll();
         })
     );
 
     // Revert
     context.subscriptions.push(
         vscode.commands.registerCommand('simplySvn.revert', async (...resources: vscode.SourceControlResourceState[]) => {
-            const repo = extension.getActiveRepository();
-            if (!repo) {
+            const target = await resolveTargets(extension, resources, 'revert');
+            if (!target) {
                 return;
             }
-
-            const paths = resourcePaths(resources);
-
-            if (paths.length === 0) {
-                return;
-            }
+            const { repo, paths } = target;
 
             // Confirmation dialog
             const confirm = await vscode.window.showWarningMessage(
@@ -101,7 +94,9 @@ export function registerCommands(
             );
 
             if (confirm === 'Revert') {
-                await repo.revert(paths);
+                if (!(await repo.revert(paths))) {
+                    vscode.window.showErrorMessage('Failed to revert. See the "Simply SVN" output for details.');
+                }
                 await extension.refreshAll();
             }
         })
@@ -110,16 +105,11 @@ export function registerCommands(
     // Delete
     context.subscriptions.push(
         vscode.commands.registerCommand('simplySvn.delete', async (...resources: vscode.SourceControlResourceState[]) => {
-            const repo = extension.getActiveRepository();
-            if (!repo) {
+            const target = await resolveTargets(extension, resources, 'delete');
+            if (!target) {
                 return;
             }
-
-            const paths = resourcePaths(resources);
-
-            if (paths.length === 0) {
-                return;
-            }
+            const { repo, paths } = target;
 
             const confirm = await vscode.window.showWarningMessage(
                 `Delete ${paths.length} file(s) from SVN?`,
@@ -559,6 +549,49 @@ export function registerCommands(
 function formatLocalDate(dateStr: string): string {
     const d = new Date(dateStr);
     return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+}
+
+/**
+ * Repo and paths for add/revert/delete, or undefined (after telling the user) when
+ * the selection spans working copies or holds items the command must not touch.
+ * A multi-selection can mix groups, and `svn delete --force` erases unversioned
+ * and ignored files from disk without a trace.
+ */
+async function resolveTargets(
+    extension: SvnExtension,
+    resources: unknown[],
+    command: 'add' | 'revert' | 'delete'
+): Promise<{ repo: SvnRepository; paths: string[] } | undefined> {
+    const paths = resourcePaths(resources);
+    if (paths.length === 0) {
+        return undefined;
+    }
+    const repo = extension.getRepositoryForFile(paths[0]);
+    if (!repo) {
+        return undefined;
+    }
+    if (paths.some(p => extension.getRepositoryForFile(p) !== repo)) {
+        vscode.window.showWarningMessage('The selection spans several working copies; select files from one at a time.');
+        return undefined;
+    }
+
+    // Files absent from status (unmodified or ignored) report undefined.
+    const sourceControl = extension.getSourceControl(repo.root);
+    const unversioned = paths.filter(p => sourceControl?.getStatus(p) === 'unversioned');
+    let ok: boolean;
+    if (command === 'add') {
+        ok = unversioned.length === paths.length;
+    } else if (command === 'revert') {
+        ok = unversioned.length === 0;
+    } else {
+        ok = unversioned.length === 0 && (await repo.isVersioned(paths));
+    }
+    if (!ok) {
+        const reason = command === 'add' ? 'already versioned' : 'not under version control';
+        vscode.window.showWarningMessage(`Cannot ${command}: the selection includes files that are ${reason}.`);
+        return undefined;
+    }
+    return { repo, paths };
 }
 
 /**

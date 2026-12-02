@@ -68,6 +68,13 @@ export class SvnRepository implements vscode.Disposable {
     }
 
     /**
+     * True when every path is under version control (svn info fails otherwise)
+     */
+    async isVersioned(paths: string[]): Promise<boolean> {
+        return (await this.svn.infoExitCode(paths, this.root)) === 0;
+    }
+
+    /**
      * Commit
      */
     async commit(message: string, paths?: string[], changelist?: string): Promise<boolean> {

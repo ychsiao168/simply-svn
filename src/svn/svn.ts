@@ -159,6 +159,10 @@ export class Svn {
         return this.exec([...args, ...paths.map(pegSafe)], cwd);
     }
 
+    async infoExitCode(paths: string[], cwd: string): Promise<number> {
+        return (await this.exec(['info', '--xml', ...paths.map(pegSafe)], cwd)).exitCode;
+    }
+
     /**
      * Commit
      */
