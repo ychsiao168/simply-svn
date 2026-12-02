@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs';
 import * as path from 'path';
 import { SvnRepository } from '../svn/svnRepository';
 import { StatusEntry, SvnFileStatus, SvnPropStatus } from '../svn/parser';
@@ -296,6 +297,14 @@ export class SvnSourceControl implements vscode.Disposable {
      * reports no node kind, so 'normal' is the only signal available.
      */
     private getPrimaryCommand(uri: vscode.Uri, entry: StatusEntry): vscode.Command {
+        // A directory has no text to diff or open; openChange would fail with
+        // "unable to open editor". A deleted directory is gone from disk and falls through.
+        if (isDirectory(uri.fsPath)) {
+            return entry.props !== 'none'
+                ? { command: 'simplySvn.showProperties', title: 'Show Properties', arguments: [uri] }
+                : { command: 'revealInExplorer', title: 'Reveal in Explorer', arguments: [uri] };
+        }
+
         if (entry.status === 'unversioned') {
             return {
                 command: 'simplySvn.openFile',
@@ -402,5 +411,13 @@ export class SvnSourceControl implements vscode.Disposable {
             clearTimeout(this.refreshTimeout);
         }
         this.disposables.forEach(d => d.dispose());
+    }
+}
+
+function isDirectory(fsPath: string): boolean {
+    try {
+        return fs.statSync(fsPath).isDirectory();
+    } catch {
+        return false;
     }
 }
