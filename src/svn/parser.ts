@@ -8,6 +8,8 @@ export interface StatusEntry {
     status: SvnFileStatus;
     props: SvnPropStatus;
     changelist?: string;
+    /** Added or replaced with history (svn copy/move); commits the source subtree. */
+    copied?: boolean;
 }
 
 export type SvnFileStatus = 
@@ -60,7 +62,7 @@ const rawValueParser = new XMLParser({ ...baseOptions, trimValues: false });
 
 interface StatusXmlEntry {
     '@_path'?: string;
-    'wc-status'?: { '@_item'?: SvnFileStatus; '@_props'?: SvnPropStatus };
+    'wc-status'?: { '@_item'?: SvnFileStatus; '@_props'?: SvnPropStatus; '@_copied'?: string };
 }
 
 /**
@@ -110,6 +112,7 @@ export class SvnStatusParser {
                     path,
                     status: wcStatus['@_item'] || 'normal',
                     props: wcStatus['@_props'] || 'none',
+                    copied: wcStatus['@_copied'] === 'true',
                     changelist,
                 });
             }

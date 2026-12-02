@@ -96,7 +96,7 @@ export class SvnSourceControl implements vscode.Disposable {
     private contentProvider: SvnContentProvider;
     private refreshTimeout: NodeJS.Timeout | undefined;
     private noHistoryFiles = new Set<string>();
-    private statusByPath = new Map<string, SvnFileStatus>();
+    private statusByPath = new Map<string, StatusEntry>();
     private statusReady = false;
 
     constructor(
@@ -200,13 +200,13 @@ export class SvnSourceControl implements vscode.Disposable {
         const decorationEntries: { uri: vscode.Uri; status: SvnFileStatus; props: SvnPropStatus }[] =
             [];
         const newNoHistory = new Set<string>();
-        const newStatusByPath = new Map<string, SvnFileStatus>();
+        const newStatusByPath = new Map<string, StatusEntry>();
 
         for (const entry of statuses) {
             const uri = vscode.Uri.file(path.join(this.repository.root, entry.path));
             const resourceState = this.createResourceState(uri, entry);
             decorationEntries.push({ uri, status: entry.status, props: entry.props });
-            newStatusByPath.set(uri.fsPath, entry.status);
+            newStatusByPath.set(uri.fsPath, entry);
 
             if (entry.status === 'added' || entry.status === 'unversioned') {
                 newNoHistory.add(uri.fsPath.toLowerCase());
@@ -394,6 +394,10 @@ export class SvnSourceControl implements vscode.Disposable {
 
     /** undefined for files absent from `svn status` (unmodified or ignored). */
     getStatus(fsPath: string): SvnFileStatus | undefined {
+        return this.statusByPath.get(fsPath)?.status;
+    }
+
+    getEntry(fsPath: string): StatusEntry | undefined {
         return this.statusByPath.get(fsPath);
     }
 

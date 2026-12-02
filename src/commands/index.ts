@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { SvnExtension } from '../svnExtension';
 import { SvnPropertyContentProvider } from '../scm/contentProvider';
-import { CHANGELIST_GROUP_PREFIX } from '../scm/sourceControl';
+import { CHANGELIST_GROUP_PREFIX, SvnSourceControl } from '../scm/sourceControl';
 import { SvnRepository } from '../svn/svnRepository';
 
 export function registerCommands(
@@ -147,32 +147,52 @@ export function registerCommands(
             }
 
             const sourceControl = extension.getSourceControl(repo.root);
-            // Unmodified members are skipped: svn would exit 0 without creating a
-            // revision, and the success toast would be a lie.
-            const paths = sourceControl?.getChangelistCommittablePaths(name) ?? [];
-            if (paths.length === 0) {
+            if (!sourceControl) {
+                return;
+            }
+            const targets = changelistCommitTargets(sourceControl, repo.root, name);
+            if (targets.files.length === 0) {
                 vscode.window.showWarningMessage(`Changelist '${name}' has no changes to commit.`);
                 return;
             }
-            const message = sourceControl?.inputBox.value;
-            if (!message || message.trim() === '') {
+            if (targets.blocked) {
+                vscode.window.showWarningMessage(targets.blocked);
+                return;
+            }
+            const message = sourceControl.inputBox.value;
+            if (message.trim() === '') {
                 vscode.window.showWarningMessage(`Enter a commit message above to commit changelist '${name}'`);
                 return;
             }
 
+            const dirNote = targets.dirs.length > 0
+                ? `\n\nAlso commits new parent folder(s), which svn cannot put in a changelist:\n` +
+                  targets.dirs.map(d => path.relative(repo.root, d)).join('\n')
+                : '';
             const confirm = await vscode.window.showInformationMessage(
-                `Commit ${paths.length} file(s) in changelist '${name}'?`,
-                { modal: true, detail: message },
+                `Commit ${targets.files.length} file(s) in changelist '${name}'?`,
+                { modal: true, detail: message + dirNote },
                 'Commit'
             );
             if (confirm !== 'Commit') {
                 return;
             }
 
-            // --changelist drops any path moved to another changelist while the
-            // dialog was open. Committed paths leave their changelist.
-            const success = await repo.commit(message, paths, name);
-            if (success && sourceControl) {
+            // Stop if paths or their statuses changed while the dialog was open.
+            await sourceControl.refresh();
+            if (changelistCommitTargets(sourceControl, repo.root, name).signature !== targets.signature) {
+                vscode.window.showWarningMessage(`Changelist '${name}' changed; review it and commit again.`);
+                return;
+            }
+
+            // Depth empty so a new parent folder doesn't drag in its other children.
+            // --changelist filters out folders, so it is only used when there are none;
+            // it lets svn itself drop files moved out after the check above.
+            const success = await repo.commit(message, [...targets.dirs, ...targets.files], {
+                depthEmpty: true,
+                changelist: targets.dirs.length === 0 ? name : undefined,
+            });
+            if (success) {
                 sourceControl.inputBox.value = '';
             }
             await extension.refreshAll();
@@ -549,6 +569,47 @@ export function registerCommands(
 function formatLocalDate(dateStr: string): string {
     const d = new Date(dateStr);
     return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+}
+
+/**
+ * Changed files of a changelist plus their newly added ancestor folders.
+ * Folders can't join a changelist, yet svn refuses to commit a file whose
+ * parent is not in the repository yet (E200009). `blocked` explains ancestors
+ * whose commit would reach beyond the changelist or silently skip its files.
+ */
+function changelistCommitTargets(
+    sourceControl: SvnSourceControl,
+    root: string,
+    name: string
+): { files: string[]; dirs: string[]; blocked?: string; signature: string } {
+    const files = sourceControl.getChangelistCommittablePaths(name);
+    const dirs = new Set<string>();
+    let blocked: string | undefined;
+    for (const file of files) {
+        // Includes root itself (a workspace folder can be an added subfolder);
+        // the parent === dir check stops at a drive or UNC share root.
+        for (let dir = path.dirname(file); dir.startsWith(root); ) {
+            const entry = sourceControl.getEntry(dir);
+            const rel = path.relative(root, dir) || '.';
+            if (entry?.status === 'replaced' || (entry?.status === 'added' && entry.copied)) {
+                blocked ??= `Folder '${rel}' is replaced or copied; committing it would include its whole subtree. Commit it separately.`;
+            } else if (entry?.status === 'deleted') {
+                blocked ??= `Folder '${rel}' is scheduled for deletion, which svn commits instead of the files in it. Commit the deletion separately.`;
+            } else if (entry?.status === 'added') {
+                dirs.add(dir);
+            }
+            const parent = path.dirname(dir);
+            if (dir === root || parent === dir) {
+                break;
+            }
+            dir = parent;
+        }
+    }
+    const signature = [...dirs, ...files]
+        .map(p => `${p}:${sourceControl.getStatus(p)}`)
+        .sort()
+        .join('\n');
+    return { files, dirs: [...dirs].sort(), blocked, signature };
 }
 
 /**

@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { Svn } from './svn';
+import { CommitOptions, Svn } from './svn';
 import { BlameEntry, LogEntry, StatusEntry, SvnInfo, SvnLogParser, SvnProperty } from './parser';
 
 export class SvnRepository implements vscode.Disposable {
@@ -77,8 +77,8 @@ export class SvnRepository implements vscode.Disposable {
     /**
      * Commit
      */
-    async commit(message: string, paths?: string[], changelist?: string): Promise<boolean> {
-        const result = await this.svn.commit(message, paths || [], this.root, changelist);
+    async commit(message: string, paths?: string[], options: CommitOptions = {}): Promise<boolean> {
+        const result = await this.svn.commit(message, paths || [], this.root, options);
         if (result.exitCode === 0) {
             vscode.window.showInformationMessage('SVN: Commit successful');
             return true;

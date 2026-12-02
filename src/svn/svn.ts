@@ -2,6 +2,11 @@ import * as cp from 'child_process';
 import * as vscode from 'vscode';
 import { SvnStatusParser, SvnInfoParser, SvnBlameParser, SvnPropListParser, StatusEntry, SvnInfo, BlameEntry, SvnProperty } from './parser';
 
+export interface CommitOptions {
+    depthEmpty?: boolean;
+    changelist?: string;
+}
+
 export interface SvnExecResult {
     exitCode: number;
     stdout: string;
@@ -166,10 +171,13 @@ export class Svn {
     /**
      * Commit
      */
-    async commit(message: string, paths: string[], cwd: string, changelist?: string): Promise<SvnExecResult> {
+    async commit(message: string, paths: string[], cwd: string, options: CommitOptions = {}): Promise<SvnExecResult> {
         const args = ['commit', '-m', message];
-        if (changelist !== undefined) {
-            args.push('--changelist', changelist);
+        if (options.depthEmpty) {
+            args.push('--depth', 'empty');
+        }
+        if (options.changelist !== undefined) {
+            args.push('--changelist', options.changelist);
         }
         if (paths.length > 0) {
             args.push(...paths.map(pegSafe));
