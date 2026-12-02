@@ -7,6 +7,8 @@ Thank you for your interest in contributing! Here's how you can help.
 - **Node.js 20+** with npm. On Linux, macOS and WSL, install it through
   [nvm](https://github.com/nvm-sh/nvm) (`nvm install --lts`); distro packages are often too old.
   On Windows, use the [official installer](https://nodejs.org/) or nvm-windows.
+  On WSL, restart the VS Code server after installing Node (close all windows, run
+  `wsl --shutdown`, reopen with `code .`), or F5's build task will not find npm.
 - **SVN CLI** on your PATH, needed to try the extension (see README "Requirements").
 
 ## Getting Started

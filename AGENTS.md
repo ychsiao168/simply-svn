@@ -24,6 +24,8 @@ No test suite: `npm run compile` (typecheck) + `npm run lint` + manual F5. esbui
 
 **Commit passes the Changes group's paths explicitly** (`getCommittablePaths()`). A bare `svn commit` sweeps in unrelated changes such as root `svn:mergeinfo`.
 
+**Changelist members show up in `svn status` even when unmodified**, under a `<changelist>` element beside `<target>`. `svn revert` keeps the membership, and `svn commit` given only unmodified paths exits 0 without making a revision, so `commitChangelist` passes only changed members.
+
 **`svn log` paths are repo-relative** (`/trunk/src/foo.ts`); strip the working copy's repo subpath before joining with the root (see `simplySvn.diffRevision`).
 
 **Concurrent `svn` processes are the main perf risk**: refreshes are debounced into one trailing timer, and blame is cached per file with an `updateId` guard against stale responses.
