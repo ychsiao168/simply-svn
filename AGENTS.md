@@ -30,8 +30,6 @@ No test suite: `npm run compile` (typecheck) + `npm run lint` + manual F5. esbui
 
 **Notifications live in `SvnRepository`** for commit, update, switch and createBranch; commands add no toast of their own for these.
 
-Known gap: `getSelectedResources()` in `commands/index.ts` returns only the active editor's file, so SCM multi-select doesn't reach add/revert/delete.
-
 ## Conventions
 
 Disposables go into a `disposables` array released in `dispose()`. Log through the shared "Simply SVN" `OutputChannel`: it is the user-visible record of failed commands.

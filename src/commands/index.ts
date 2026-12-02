@@ -63,15 +63,13 @@ export function registerCommands(
 
     // Add
     context.subscriptions.push(
-        vscode.commands.registerCommand('simplySvn.add', async (resource?: vscode.SourceControlResourceState) => {
+        vscode.commands.registerCommand('simplySvn.add', async (...resources: vscode.SourceControlResourceState[]) => {
             const repo = extension.getActiveRepository();
             if (!repo) {
                 return;
             }
 
-            const paths = resource 
-                ? [resource.resourceUri.fsPath]
-                : await getSelectedResources();
+            const paths = resourcePaths(resources);
 
             if (paths.length > 0) {
                 await repo.add(paths);
@@ -82,15 +80,13 @@ export function registerCommands(
 
     // Revert
     context.subscriptions.push(
-        vscode.commands.registerCommand('simplySvn.revert', async (resource?: vscode.SourceControlResourceState) => {
+        vscode.commands.registerCommand('simplySvn.revert', async (...resources: vscode.SourceControlResourceState[]) => {
             const repo = extension.getActiveRepository();
             if (!repo) {
                 return;
             }
 
-            const paths = resource 
-                ? [resource.resourceUri.fsPath]
-                : await getSelectedResources();
+            const paths = resourcePaths(resources);
 
             if (paths.length === 0) {
                 return;
@@ -112,15 +108,13 @@ export function registerCommands(
 
     // Delete
     context.subscriptions.push(
-        vscode.commands.registerCommand('simplySvn.delete', async (resource?: vscode.SourceControlResourceState) => {
+        vscode.commands.registerCommand('simplySvn.delete', async (...resources: vscode.SourceControlResourceState[]) => {
             const repo = extension.getActiveRepository();
             if (!repo) {
                 return;
             }
 
-            const paths = resource 
-                ? [resource.resourceUri.fsPath]
-                : await getSelectedResources();
+            const paths = resourcePaths(resources);
 
             if (paths.length === 0) {
                 return;
@@ -469,13 +463,18 @@ function formatLocalDate(dateStr: string): string {
 }
 
 /**
- * Get currently selected resources (for multi-select operations)
+ * Paths for an SCM resource command. VSCode passes (clicked, selection[]); a
+ * clicked item outside the selection arrives alone. From the palette there are
+ * no args, so fall back to the active editor's file.
  */
-async function getSelectedResources(): Promise<string[]> {
-    // Simplified version — may need to track SCM selection state for full multi-select
-    const editor = vscode.window.activeTextEditor;
-    if (editor) {
-        return [editor.document.uri.fsPath];
+function resourcePaths(args: unknown[]): string[] {
+    const states = args.flat().filter(
+        (a): a is vscode.SourceControlResourceState =>
+            !!a && (a as vscode.SourceControlResourceState).resourceUri instanceof vscode.Uri
+    );
+    if (states.length > 0) {
+        return [...new Set(states.map(s => s.resourceUri.fsPath))];
     }
-    return [];
+    const editor = vscode.window.activeTextEditor;
+    return editor ? [editor.document.uri.fsPath] : [];
 }
