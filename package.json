@@ -118,6 +118,22 @@
         "title": "Show Properties",
         "category": "SVN",
         "icon": "$(symbol-property)"
+      },
+      {
+        "command": "simplySvn.commitChangelist",
+        "title": "Commit Changelist (message above)",
+        "category": "SVN",
+        "icon": "$(check)"
+      },
+      {
+        "command": "simplySvn.moveToChangelist",
+        "title": "Move to Changelist...",
+        "category": "SVN"
+      },
+      {
+        "command": "simplySvn.removeFromChangelist",
+        "title": "Remove from Changelist",
+        "category": "SVN"
       }
     ],
     "menus": {
@@ -200,6 +216,16 @@
           "command": "simplySvn.showProperties",
           "group": "2_view",
           "when": "scmProvider == svn && scmResourceGroup != unversioned"
+        },
+        {
+          "command": "simplySvn.moveToChangelist",
+          "group": "3_changelist",
+          "when": "scmProvider == svn && scmResourceGroup == changes || scmProvider == svn && scmResourceGroup =~ /^changelist:/"
+        },
+        {
+          "command": "simplySvn.removeFromChangelist",
+          "group": "3_changelist",
+          "when": "scmProvider == svn && scmResourceGroup =~ /^changelist:/"
         }
       ],
       "explorer/context": [
@@ -207,6 +233,27 @@
           "command": "simplySvn.showProperties",
           "group": "7_svn",
           "when": "resourceScheme == file"
+        }
+      ],
+      "scm/resourceGroup/context": [
+        {
+          "command": "simplySvn.commitChangelist",
+          "group": "inline",
+          "when": "scmProvider == svn && scmResourceGroup =~ /^changelist:/"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "simplySvn.commitChangelist",
+          "when": "false"
+        },
+        {
+          "command": "simplySvn.moveToChangelist",
+          "when": "false"
+        },
+        {
+          "command": "simplySvn.removeFromChangelist",
+          "when": "false"
         }
       ]
     },

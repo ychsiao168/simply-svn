@@ -56,10 +56,22 @@ export class SvnRepository implements vscode.Disposable {
     }
 
     /**
+     * Move paths into a changelist, or out of any changelist when name is undefined
+     */
+    async changelist(paths: string[], name?: string): Promise<boolean> {
+        const result = await this.svn.changelist(paths, name, this.root);
+        if (result.exitCode !== 0) {
+            vscode.window.showErrorMessage(`SVN changelist failed: ${result.stderr}`);
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * Commit
      */
-    async commit(message: string, paths?: string[]): Promise<boolean> {
-        const result = await this.svn.commit(message, paths || [], this.root);
+    async commit(message: string, paths?: string[], changelist?: string): Promise<boolean> {
+        const result = await this.svn.commit(message, paths || [], this.root, changelist);
         if (result.exitCode === 0) {
             vscode.window.showInformationMessage('SVN: Commit successful');
             return true;

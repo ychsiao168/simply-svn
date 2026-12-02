@@ -16,6 +16,7 @@ This extension covers the most common SVN workflows. Only the standard trunk/bra
 - **SVN Log** - Browse commit history with expandable entries and per-file diffs
 - **Blame** - Status bar shows author and revision for the current line
 - **Branch Operations** - Switch and create branches (standard trunk/branches/tags layout)
+- **Changelists** - Each changelist gets its own group; move files in/out and commit a changelist on its own
 - **Conflict Resolution** - Accept theirs, accept mine, or mark as resolved
 - **Status Bar** - Shows current branch and revision
 

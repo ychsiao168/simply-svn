@@ -79,6 +79,9 @@ export class SvnScmDecorationProvider implements vscode.FileDecorationProvider, 
     }
 }
 
+export const CHANGELIST_GROUP_PREFIX = 'changelist:';
+const COMMITTABLE_STATUSES = new Set<SvnFileStatus>(['added', 'deleted', 'modified', 'replaced']);
+
 export class SvnSourceControl implements vscode.Disposable {
     private disposables: vscode.Disposable[] = [];
     private sourceControl: vscode.SourceControl;
@@ -87,6 +90,8 @@ export class SvnSourceControl implements vscode.Disposable {
     private conflictsGroup: vscode.SourceControlResourceGroup;
     // Keyed by changelist name; created and disposed as changelists come and go.
     private changelistGroups = new Map<string, vscode.SourceControlResourceGroup>();
+    // Changelist members with an actual change; svn also lists unmodified members.
+    private changelistCommittable = new Map<string, string[]>();
     private contentProvider: SvnContentProvider;
     private refreshTimeout: NodeJS.Timeout | undefined;
     private noHistoryFiles = new Set<string>();
@@ -189,6 +194,7 @@ export class SvnSourceControl implements vscode.Disposable {
         const unversioned: vscode.SourceControlResourceState[] = [];
         const conflicts: vscode.SourceControlResourceState[] = [];
         const byChangelist = new Map<string, vscode.SourceControlResourceState[]>();
+        const committable = new Map<string, string[]>();
         const decorationEntries: { uri: vscode.Uri; status: SvnFileStatus; props: SvnPropStatus }[] =
             [];
         const newNoHistory = new Set<string>();
@@ -217,6 +223,10 @@ export class SvnSourceControl implements vscode.Disposable {
                 const list = byChangelist.get(entry.changelist) ?? [];
                 list.push(resourceState);
                 byChangelist.set(entry.changelist, list);
+                // 'missing' and 'obstructed' are left out: svn skips or rejects them.
+                if (COMMITTABLE_STATUSES.has(entry.status) || entry.props === 'modified') {
+                    committable.set(entry.changelist, [...(committable.get(entry.changelist) ?? []), uri.fsPath]);
+                }
                 continue;
             }
 
@@ -253,6 +263,7 @@ export class SvnSourceControl implements vscode.Disposable {
         this.unversionedGroup.resourceStates = unversioned;
         this.conflictsGroup.resourceStates = conflicts;
         this.updateChangelistGroups(byChangelist);
+        this.changelistCommittable = committable;
 
         this.decorationProvider?.update(decorationEntries);
     }
@@ -361,11 +372,19 @@ export class SvnSourceControl implements vscode.Disposable {
             let group = this.changelistGroups.get(name);
             if (!group) {
                 // The `changelist:` id prefix is what package.json menus match on.
-                group = this.sourceControl.createResourceGroup(`changelist:${name}`, `Changelist: ${name}`);
+                group = this.sourceControl.createResourceGroup(`${CHANGELIST_GROUP_PREFIX}${name}`, `Changelist: ${name}`);
                 this.changelistGroups.set(name, group);
             }
             group.resourceStates = states;
         }
+    }
+
+    getChangelistCommittablePaths(name: string): string[] {
+        return this.changelistCommittable.get(name) ?? [];
+    }
+
+    getChangelistNames(): string[] {
+        return [...this.changelistGroups.keys()].sort();
     }
 
     dispose(): void {

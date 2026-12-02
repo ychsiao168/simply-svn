@@ -151,10 +151,22 @@ export class Svn {
     }
 
     /**
+     * Add paths to a changelist, or remove them from theirs when name is undefined
+     */
+    async changelist(paths: string[], name: string | undefined, cwd: string): Promise<SvnExecResult> {
+        // `--` keeps a name such as "--remove" from being read as an option.
+        const args = name === undefined ? ['changelist', '--remove'] : ['changelist', '--', name];
+        return this.exec([...args, ...paths.map(pegSafe)], cwd);
+    }
+
+    /**
      * Commit
      */
-    async commit(message: string, paths: string[], cwd: string): Promise<SvnExecResult> {
+    async commit(message: string, paths: string[], cwd: string, changelist?: string): Promise<SvnExecResult> {
         const args = ['commit', '-m', message];
+        if (changelist !== undefined) {
+            args.push('--changelist', changelist);
+        }
         if (paths.length > 0) {
             args.push(...paths.map(pegSafe));
         }

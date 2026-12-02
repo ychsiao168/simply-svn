@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { SvnExtension } from '../svnExtension';
 import { SvnPropertyContentProvider } from '../scm/contentProvider';
+import { CHANGELIST_GROUP_PREFIX } from '../scm/sourceControl';
 
 export function registerCommands(
     context: vscode.ExtensionContext,
@@ -133,6 +134,104 @@ export function registerCommands(
                 }
                 await extension.refreshAll();
             }
+        })
+    );
+
+    // Commit Changelist (uses the shared SCM input box for the message)
+    context.subscriptions.push(
+        vscode.commands.registerCommand('simplySvn.commitChangelist', async (...groups: vscode.SourceControlResourceGroup[]) => {
+            // With several groups selected VSCode passes them all, and the clicked
+            // one is not reliably first, so refuse rather than guess.
+            if (groups.length > 1) {
+                vscode.window.showWarningMessage('Select a single changelist to commit.');
+                return;
+            }
+            const group = groups[0];
+            if (!group?.id.startsWith(CHANGELIST_GROUP_PREFIX) || group.resourceStates.length === 0) {
+                return;
+            }
+            const name = group.id.slice(CHANGELIST_GROUP_PREFIX.length);
+            const repo = extension.getRepositoryForFile(group.resourceStates[0].resourceUri.fsPath);
+            if (!repo) {
+                return;
+            }
+
+            const sourceControl = extension.getSourceControl(repo.root);
+            // Unmodified members are skipped: svn would exit 0 without creating a
+            // revision, and the success toast would be a lie.
+            const paths = sourceControl?.getChangelistCommittablePaths(name) ?? [];
+            if (paths.length === 0) {
+                vscode.window.showWarningMessage(`Changelist '${name}' has no changes to commit.`);
+                return;
+            }
+            const message = sourceControl?.inputBox.value;
+            if (!message || message.trim() === '') {
+                vscode.window.showWarningMessage(`Enter a commit message above to commit changelist '${name}'`);
+                return;
+            }
+
+            const confirm = await vscode.window.showInformationMessage(
+                `Commit ${paths.length} file(s) in changelist '${name}'?`,
+                { modal: true, detail: message },
+                'Commit'
+            );
+            if (confirm !== 'Commit') {
+                return;
+            }
+
+            // --changelist drops any path moved to another changelist while the
+            // dialog was open. Committed paths leave their changelist.
+            const success = await repo.commit(message, paths, name);
+            if (success && sourceControl) {
+                sourceControl.inputBox.value = '';
+            }
+            await extension.refreshAll();
+        })
+    );
+
+    // Move to Changelist
+    context.subscriptions.push(
+        vscode.commands.registerCommand('simplySvn.moveToChangelist', async (...resources: vscode.SourceControlResourceState[]) => {
+            const paths = resourcePaths(resources);
+            const repo = paths.length > 0 ? extension.getRepositoryForFile(paths[0]) : undefined;
+            if (!repo) {
+                return;
+            }
+
+            const newItem = '$(add) New changelist...';
+            const existing = extension.getSourceControl(repo.root)?.getChangelistNames() ?? [];
+            const picked = await vscode.window.showQuickPick([newItem, ...existing], {
+                placeHolder: `Move ${paths.length} file(s) to changelist`,
+            });
+            if (!picked) {
+                return;
+            }
+
+            const name = picked === newItem
+                ? (await vscode.window.showInputBox({
+                    prompt: 'New changelist name',
+                    validateInput: v => (v.trim() === '' ? 'Name cannot be empty' : undefined),
+                }))?.trim()
+                : picked;
+            if (!name) {
+                return;
+            }
+
+            await repo.changelist(paths, name);
+            await extension.refreshAll();
+        })
+    );
+
+    // Remove from Changelist
+    context.subscriptions.push(
+        vscode.commands.registerCommand('simplySvn.removeFromChangelist', async (...resources: vscode.SourceControlResourceState[]) => {
+            const paths = resourcePaths(resources);
+            const repo = paths.length > 0 ? extension.getRepositoryForFile(paths[0]) : undefined;
+            if (!repo) {
+                return;
+            }
+            await repo.changelist(paths);
+            await extension.refreshAll();
         })
     );
 
