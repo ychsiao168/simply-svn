@@ -3,7 +3,7 @@
   "displayName": "Simply SVN",
   "description": "SVN integration that feels like built-in Git",
   "version": "0.1.0",
-  "publisher": "your-publisher-name",
+  "publisher": "ychsiao168",
   "license": "MIT",
   "repository": {
     "type": "git",
