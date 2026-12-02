@@ -169,17 +169,17 @@
         {
           "command": "simplySvn.revert",
           "group": "inline",
-          "when": "scmProvider == svn && scmResourceGroup == changes"
+          "when": "scmProvider == svn && scmResourceGroup == changes || scmProvider == svn && scmResourceGroup =~ /^changelist:/"
         },
         {
           "command": "simplySvn.revert",
           "group": "1_modification",
-          "when": "scmProvider == svn && scmResourceGroup == changes"
+          "when": "scmProvider == svn && scmResourceGroup == changes || scmProvider == svn && scmResourceGroup =~ /^changelist:/"
         },
         {
           "command": "simplySvn.delete",
           "group": "1_modification",
-          "when": "scmProvider == svn && scmResourceGroup == changes"
+          "when": "scmProvider == svn && scmResourceGroup == changes || scmProvider == svn && scmResourceGroup =~ /^changelist:/"
         },
         {
           "command": "simplySvn.resolveTheirs",

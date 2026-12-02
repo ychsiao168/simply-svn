@@ -7,6 +7,7 @@ export interface StatusEntry {
     path: string;
     status: SvnFileStatus;
     props: SvnPropStatus;
+    changelist?: string;
 }
 
 export type SvnFileStatus = 
@@ -57,6 +58,11 @@ const parser = new XMLParser(baseOptions);
  */
 const rawValueParser = new XMLParser({ ...baseOptions, trimValues: false });
 
+interface StatusXmlEntry {
+    '@_path'?: string;
+    'wc-status'?: { '@_item'?: SvnFileStatus; '@_props'?: SvnPropStatus };
+}
+
 /**
  * Parse svn status --xml output
  */
@@ -71,38 +77,43 @@ export class SvnStatusParser {
                 return entries;
             }
 
-            const target = status.target;
-            if (!target) {
-                return entries;
+            // Entries in a changelist are listed under <changelist>, a sibling of
+            // <target>, not inside it.
+            SvnStatusParser.collect(status.target, undefined, entries);
+            let changelists = status.changelist ?? [];
+            if (!Array.isArray(changelists)) {
+                changelists = [changelists];
             }
-
-            // Handle single or multiple entries
-            let entryList = target.entry;
-            if (!entryList) {
-                return entries;
-            }
-
-            if (!Array.isArray(entryList)) {
-                entryList = [entryList];
-            }
-
-            for (const entry of entryList) {
-                const path = entry['@_path'];
-                const wcStatus = entry['wc-status'];
-                
-                if (path && wcStatus) {
-                    entries.push({
-                        path,
-                        status: wcStatus['@_item'] || 'normal',
-                        props: wcStatus['@_props'] || 'none',
-                    });
-                }
+            for (const cl of changelists) {
+                SvnStatusParser.collect(cl, cl['@_name'], entries);
             }
         } catch (error) {
             console.error('Failed to parse SVN status XML:', error);
         }
 
         return entries;
+    }
+
+    private static collect(container: { entry?: StatusXmlEntry | StatusXmlEntry[] } | undefined, changelist: string | undefined, entries: StatusEntry[]): void {
+        let entryList = container?.entry;
+        if (!entryList) {
+            return;
+        }
+        if (!Array.isArray(entryList)) {
+            entryList = [entryList];
+        }
+        for (const entry of entryList) {
+            const path = entry['@_path'];
+            const wcStatus = entry['wc-status'];
+            if (path && wcStatus) {
+                entries.push({
+                    path,
+                    status: wcStatus['@_item'] || 'normal',
+                    props: wcStatus['@_props'] || 'none',
+                    changelist,
+                });
+            }
+        }
     }
 }
 

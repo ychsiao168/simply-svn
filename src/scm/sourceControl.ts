@@ -85,6 +85,8 @@ export class SvnSourceControl implements vscode.Disposable {
     private changesGroup: vscode.SourceControlResourceGroup;
     private unversionedGroup: vscode.SourceControlResourceGroup;
     private conflictsGroup: vscode.SourceControlResourceGroup;
+    // Keyed by changelist name; created and disposed as changelists come and go.
+    private changelistGroups = new Map<string, vscode.SourceControlResourceGroup>();
     private contentProvider: SvnContentProvider;
     private refreshTimeout: NodeJS.Timeout | undefined;
     private noHistoryFiles = new Set<string>();
@@ -186,6 +188,7 @@ export class SvnSourceControl implements vscode.Disposable {
         const changes: vscode.SourceControlResourceState[] = [];
         const unversioned: vscode.SourceControlResourceState[] = [];
         const conflicts: vscode.SourceControlResourceState[] = [];
+        const byChangelist = new Map<string, vscode.SourceControlResourceState[]>();
         const decorationEntries: { uri: vscode.Uri; status: SvnFileStatus; props: SvnPropStatus }[] =
             [];
         const newNoHistory = new Set<string>();
@@ -205,6 +208,15 @@ export class SvnSourceControl implements vscode.Disposable {
             // conflict committable via getCommittablePaths().
             if (entry.props === 'conflicted') {
                 conflicts.push(resourceState);
+                continue;
+            }
+
+            // Changelist files stay out of Changes so the input-box commit
+            // (getCommittablePaths) leaves them alone.
+            if (entry.changelist !== undefined && entry.status !== 'conflicted') {
+                const list = byChangelist.get(entry.changelist) ?? [];
+                list.push(resourceState);
+                byChangelist.set(entry.changelist, list);
                 continue;
             }
 
@@ -240,6 +252,7 @@ export class SvnSourceControl implements vscode.Disposable {
         this.changesGroup.resourceStates = changes;
         this.unversionedGroup.resourceStates = unversioned;
         this.conflictsGroup.resourceStates = conflicts;
+        this.updateChangelistGroups(byChangelist);
 
         this.decorationProvider?.update(decorationEntries);
     }
@@ -337,7 +350,26 @@ export class SvnSourceControl implements vscode.Disposable {
         return this.changesGroup.resourceStates.map(r => r.resourceUri.fsPath);
     }
 
+    private updateChangelistGroups(byChangelist: Map<string, vscode.SourceControlResourceState[]>): void {
+        for (const [name, group] of this.changelistGroups) {
+            if (!byChangelist.has(name)) {
+                group.dispose();
+                this.changelistGroups.delete(name);
+            }
+        }
+        for (const [name, states] of byChangelist) {
+            let group = this.changelistGroups.get(name);
+            if (!group) {
+                // The `changelist:` id prefix is what package.json menus match on.
+                group = this.sourceControl.createResourceGroup(`changelist:${name}`, `Changelist: ${name}`);
+                this.changelistGroups.set(name, group);
+            }
+            group.resourceStates = states;
+        }
+    }
+
     dispose(): void {
+        this.changelistGroups.forEach(g => g.dispose());
         if (this.refreshTimeout) {
             clearTimeout(this.refreshTimeout);
         }
